@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parameters Chart</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: system-ui, sans-serif;
+            background: #f8fafc;
+            color: #1e293b;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        header {
+            padding: 16px 0;
+            text-align: center;
+            background: #87CEEB;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .form-container {
+            padding: 16px;
+            background: #87CEEB;
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+        }
+        label {
+            display: flex;
+            flex-direction: column;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        select {
+            margin-top: 6px;
+            padding: 6px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            min-width: 140px;
+        }
+        .my-button {
+            padding: 8px 20px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .my-button:hover { background: #2563eb; }
+        .chart-container {
+            flex: 1;
+            min-height: 320px;
+            padding: 16px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        #myChart {
+            width: 100% !important;
+            height: 100% !important;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Choose Parameters for Chart</h1>
+    </header>
+
+    <div class="form-container">
+        <label>Device:
+            <select name="device_number">
+                <option value="1">Arpege_1</option>
+                <option value="2">Arpege_2</option>
+                <option value="3">Mether</option>
+            </select>
+        </label>
+        <label>Parameter:
+            <select name="parameter_type">
+                <option value="temperature">Temperature</option>
+                <option value="level">Level</option>
+            </select>
+        </label>
+        <button type="submit" class="my-button" form="dataForm">Make a Plot!</button>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="myChart"></canvas>
+    </div>
+
+    <form id="dataForm" style="display:none;"></form>
+
+    <script>
+        const deviceSelect = document.querySelector('select[name="device_number"]');
+        const paramSelect = document.querySelector('select[name="parameter_type"]');
+        const ctx = document.getElementById('myChart').getContext('2d');
+        let myChart = null;
+
+        document.querySelector('.my-button').addEventListener('click', (e) => {
+            e.preventDefault();
+
+            const form = document.getElementById('dataForm');
+            form.innerHTML = '';
+
+            const addHidden = (name, value) => {
+                const inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = name;
+                inp.value = value;
+                form.appendChild(inp);
+            };
+
+            addHidden('device_number', deviceSelect.value);
+            addHidden('parameter_type', paramSelect.value);
+
+            form.dispatchEvent(new Event('submit'));
+        });
+
+        document.getElementById('dataForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const paramType = formData.get('parameter_type');
+
+            try {
+                const res = await fetch('/charts', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!res.ok) throw new Error('Network response was not ok');
+                const data = await res.json();
+
+                if (!Array.isArray(data)) throw new Error('Invalid data format');
+
+                if (myChart) myChart.destroy();
+
+                // ✅ ПРАВИЛЬНАЯ СТРУКТУРА: data → { labels, datasets }
+                myChart = new Chart(ctx, {
+                    type: 'line',
+                    data: { // ← ОБЯЗАТЕЛЬНО "data", а не просто объект!
+                        labels: data.map(row => row.dt),
+                        datasets: [{
+                            label: paramType,
+                            data: data.map(row => row.value), // ← "data" внутри dataset
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            borderWidth: 2,
+                            tension: 0.3,
+                            fill: false,
+                            pointRadius: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        layout: {
+                            padding: {
+                                bottom: 30 // ← место для меток оси X
+                            }
+                        },
+                        plugins: {
+                            legend: { display: true },
+                            tooltip: { mode: 'index', intersect: false }
+                        },
+                        scales: {
+                            x: {
+                                title: { display: true, text: 'Time' },
+                                ticks: {
+                                    maxRotation: 0,
+                                    autoSkip: true,
+                                    maxTicksLimit: 10
+                                }
+                            },
+                            y: {
+                                title: { display: true, text: paramType }
+                            }
+                        }
+                    }
+                });
+            } catch (err) {
+                console.error('Error loading chart:', err);
+                alert('Failed to load chart: ' + err.message);
+            }
+        });
+    </script>
+</body>
+</html>

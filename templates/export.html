@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Export Data</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: system-ui, sans-serif;
+            background: #f8fafc;
+            color: #1e293b;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        header {
+            padding: 16px 0;
+            text-align: center;
+            background: #87CEEB;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .form-container {
+            padding: 16px;
+            background: #87CEEB;
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+        }
+        label {
+            display: flex;
+            flex-direction: column;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        select, input[type="date"] {
+            margin-top: 6px;
+            padding: 6px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            min-width: 140px;
+        }
+        .error-message {
+            color: #e11d48;
+            font-size: 12px;
+            margin-top: 4px;
+            display: none;
+        }
+        .my-button {
+            padding: 8px 20px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .my-button:hover { background: #2563eb; }
+        .my-button:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Export Data</h1>
+    </header>
+
+    <div class="form-container">
+        <label>Device:
+            <select name="device_id" id="deviceSelect" required>
+                <option value="">-- Select Device --</option>
+                <option value="1">Arpege_1</option>
+                <option value="2">Arpege_2</option>
+                <option value="3">Mether</option>
+            </select>
+        </label>
+
+        <label>Start Date:
+            <input type="date" id="startDate" name="start_date" required>
+            <div id="startDateError" class="error-message">Start date cannot be later than End date</div>
+        </label>
+
+        <label>End Date:
+            <input type="date" id="endDate" name="end_date" required>
+            <div id="endDateError" class="error-message">End date cannot be earlier than Start date</div>
+        </label>
+
+        <button type="button" class="my-button" id="exportBtn">Export Data!</button>
+    </div>
+
+    <script>
+        const startDateInput = document.getElementById('startDate');
+        const endDateInput = document.getElementById('endDate');
+        const startDateError = document.getElementById('startDateError');
+        const endDateError = document.getElementById('endDateError');
+        const exportBtn = document.getElementById('exportBtn');
+        const deviceSelect = document.getElementById('deviceSelect');
+
+        // Установить максимальную дату — сегодня
+        const today = new Date().toISOString().split('T')[0];
+        startDateInput.max = today;
+        endDateInput.max = today;
+
+        // Опционально: минимальная дата (например, 2000-01-01)
+        startDateInput.min = '2000-01-01';
+        endDateInput.min = '2000-01-01';
+
+        function validateDates() {
+            const start = startDateInput.value;
+            const end = endDateInput.value;
+            const device = deviceSelect.value;
+
+            // Сброс ошибок
+            startDateError.style.display = 'none';
+            endDateError.style.display = 'none';
+
+            // Проверка дат
+            if (start && end && start > end) {
+                startDateError.style.display = 'block';
+                endDateError.style.display = 'block';
+                exportBtn.disabled = true;
+                return false;
+            }
+
+            // Проверка заполненности
+            exportBtn.disabled = !(start && end && device);
+            return true;
+        }
+
+        startDateInput.addEventListener('change', validateDates);
+        endDateInput.addEventListener('change', validateDates);
+        deviceSelect.addEventListener('change', validateDates);
+
+        exportBtn.addEventListener('click', () => {
+            if (validateDates()) {
+                const formData = new FormData();
+                formData.append('device_id', deviceSelect.value);
+                formData.append('start_date', startDateInput.value);
+                formData.append('end_date', endDateInput.value);
+
+                fetch('/export', {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        return response.text().then(text => {
+                            throw new Error(text || 'Server error');
+                        });
+                    }
+                    return response.blob();
+                })
+                .then(blob => {
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    // Используем .xlsx, так как бэкенд отдаёт Excel
+                    a.download = `export_vessel_${deviceSelect.value}_${startDateInput.value}_to_${endDateInput.value}.xlsx`;
+                    a.href = url;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    window.URL.revokeObjectURL(url);
+                })
+                .catch(error => {
+                    console.error('Export error:', error);
+                    alert('Export failed: ' + error.message);
+                });
+            }
+        });
+
+        // Инициализация
+        validateDates();
+    </script>
+</body>
+</html>

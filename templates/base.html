@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Автообновление каждые 60 секунд -->
+    <meta http-equiv="refresh" content="180">
+
+
+    <link rel="shortcut icon" type="image/x-icon" href="{{ url_for('static', filename='images/favicon.ico') }}">
+    <title>{{ title }}</title>
+    <style>
+        body {
+            background-color: #87CEEB;
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        .main-menu {
+            font-size: 1.4em;
+            list-style-type: square;
+            padding-left: 120;
+        }
+        .main-menu li {
+            margin-bottom: 8px; /* расстояние между строками меню */
+            }
+        .logo {
+            width: 200px;
+            height: 100px;
+            display: block;
+            margin-bottom: 10px;
+        }
+        .my-button {
+            width: 200px;
+            height: 50px;
+            padding: 10px 20px; /* Внутренние отступы */
+            font-size: 16px; /* Размер шрифта */
+        }
+    </style>
+</head>
+<body>
+    <img src="{{ url_for('static', filename='images/logo.jpg') }}" class="logo" alt="Логотип">
+    <h1>{{ title }}</h1>
+
+    <ul class="main-menu">
+        {% for m in menu -%}
+            <li>{{ m }}</li>
+        {% endfor -%}
+    </ul>
+
+<a href="/charts" >
+<button class="my-button">Charts</button><br/>
+</a>
+
+<br/>
+
+<a href="/export" >
+<button class="my-button">Export historical data</button>
+</a>
+
+</body>
+</html>
